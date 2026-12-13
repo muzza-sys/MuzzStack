@@ -4,6 +4,18 @@ A lightweight, security-first hosting panel for Debian servers. Host client
 applications in isolated Docker containers with automatic HTTPS, chrooted SFTP,
 automatic updates and encrypted off-site backups.
 
+![Site overview](docs/screenshots/site-detail.png)
+
+## Screenshots
+
+| | |
+|---|---|
+| ![All sites](docs/screenshots/sites.png) **Sites:** every site on the server (admin view) | ![New site](docs/screenshots/new-site.png) **New site:** pick a type, add domains, done |
+| ![Server](docs/screenshots/server-dark.png) **Server:** health and OS/container updates (dark theme) | ![Backups](docs/screenshots/backups-dark.png) **Backups:** off-site SFTP destination, snapshots and restore |
+| ![Users](docs/screenshots/users.png) **Users:** clients, plans and 2FA status | ![Deployment log](docs/screenshots/job-dark.png) **Jobs:** live output of deployments and backups |
+
+Screenshots use demo data. Regenerate them with `python scripts/dev_server.py`, then `python scripts/screenshots.py`.
+
 | Supported apps | Stack |
 |---|---|
 | Static sites | nginx (unprivileged, read-only) |
