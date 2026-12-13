@@ -1,0 +1,9 @@
+[Unit]
+Description=MuzzStack container image updates
+Requires=muzzstack-agent.service
+After=muzzstack-agent.service muzzstack-backup.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/muzzstack/venv/bin/muzzstack-ctl update-images
+Nice=10

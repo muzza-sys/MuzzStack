@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}{{ site.name }}{% endblock %}
+{% block content %}
+{% set running = status and status.containers and status.containers|selectattr("state", "equalto", "running")|list|length == status.containers|length %}
+<header class="page-head">
+  <div>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/sites">Sites</a><span>/</span>{% if sess.is_admin %}<a href="/admin/users/{{ site.owner_id }}">{{ site.owner_name }}</a><span>/</span>{% endif %}</nav>
+    <div class="title-row">
+      <h1>{{ site.name }}</h1>
+      <span class="tag">{{ site.type }}</span>
+      {% if status %}
+        {% if not status.enabled %}<span class="status">Stopped</span>
+        {% elif running %}<span class="status ok">Running</span>
+        {% elif status.containers %}<span class="status warn">Degraded</span>
+        {% else %}<span class="status">Not deployed</span>{% endif %}
+      {% endif %}
+    </div>
+  </div>
+  <div class="page-actions">
+    <a class="btn" href="/sites/{{ site.id }}/logs">Logs</a>
+    {% if info %}<a class="btn" href="https://{{ info.domains[0] }}" target="_blank" rel="noopener noreferrer">Visit ↗</a>{% endif %}
+  </div>
+</header>
+
+{% if status %}
+<section class="panel">
+  <div class="panel-head"><h2>Containers</h2></div>
+  <div class="panel-body flush">
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Service</th><th>State</th><th>Details</th></tr></thead>
+      <tbody>
+      {% for c in status.containers %}
+        <tr><td class="mono">{{ c.service }}</td>
+            <td><span class="status {{ 'ok' if c.state == 'running' else ('err' if c.state in ('exited', 'dead') else 'warn') }}">{{ c.state|capitalize }}</span></td>
+            <td class="muted">{{ c.status }}{% if c.health %} · {{ c.health }}{% endif %}</td></tr>
+      {% else %}
+        <tr><td colspan="3" class="muted">No containers yet. A deployment may still be running.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+  <div class="panel-foot">
+    <span class="hint">Rebuild pulls the latest images and recreates the containers.</span>
+    <div class="btn-group">
+      {% for a in ["start", "restart", "stop", "rebuild"] %}
+      <form method="post" action="/sites/{{ site.id }}/action">
+        <input type="hidden" name="csrf" value="{{ sess.csrf }}"><input type="hidden" name="action" value="{{ a }}">
+        <button class="btn btn-sm">{{ a|capitalize }}</button>
+      </form>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if info %}
+<section class="panel">
+  <div class="panel-head"><h2>Connection details</h2></div>
+  <div class="panel-body">
+    <dl class="meta">
+      <dt>Domains</dt>
+      <dd>{% for d in info.domains %}<a href="https://{{ d }}" target="_blank" rel="noopener noreferrer">{{ d }}</a>{% if not loop.last %}<br>{% endif %}{% endfor %}</dd>
+      {% if server_ip %}<dt>DNS</dt><dd>A/AAAA record → <code class="copy">{{ server_ip }}</code></dd>{% endif %}
+      <dt>SFTP</dt>
+      <dd><code class="copy">sftp -P {{ sftp_port }} ms-{{ site.owner_name }}@{{ sftp_host or "your-server" }}</code>
+          <span class="hint">Upload your code to <code>{{ info.sftp_path }}/app/</code>.</span></dd>
+      {% if info.db %}
+      <dt>Database</dt>
+      <dd><code>{{ info.db.user }}@{{ info.db.host }}:{{ info.db.port }}/{{ info.db.name }}</code></dd>
+      <dt>DB password</dt>
+      <dd><code class="secret" tabindex="0" title="Hover or focus to reveal">{{ info.db.password }}</code>
+          <span class="hint">Also available to the app as <code>DB_HOST</code>, <code>DB_NAME</code>, <code>DB_USER</code> and <code>DB_PASSWORD</code>.</span></dd>
+      {% endif %}
+    </dl>
+  </div>
+</section>
+
+<form method="post" action="/sites/{{ site.id }}/settings">
+<input type="hidden" name="csrf" value="{{ sess.csrf }}">
+<section class="panel">
+  <div class="panel-head"><h2>Settings</h2><p>Saving redeploys the site.</p></div>
+  <div class="panel-body">
+    <label class="field"><span class="field-name">Domains</span>
+      <textarea name="domains" rows="2" required spellcheck="false">{{ info.domains|join("\n") }}</textarea>
+      <span class="hint">One per line.</span></label>
+    <div class="grid">
+      {% if site.type in ("php", "magento") %}
+      <label class="field"><span class="field-name">PHP version</span><select name="php_version">{% for x in v.PHP_VERSIONS %}<option {% if info.options.php_version == x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
+      {% endif %}
+      {% if site.type == "node" %}
+      <label class="field"><span class="field-name">Node.js version</span><select name="node_version">{% for x in v.NODE_VERSIONS %}<option {% if info.options.node_version == x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
+      {% endif %}
+      {% if site.type == "python" %}
+      <label class="field"><span class="field-name">Python version</span><select name="python_version">{% for x in v.PYTHON_VERSIONS %}<option {% if info.options.python_version == x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
+      {% endif %}
+      {% if site.type in ("static", "php", "magento") %}
+      <label class="field"><span class="field-name">Document root</span><input name="webroot" value="{{ info.options.webroot }}" placeholder="app/" spellcheck="false"><span class="hint">Relative to <code>app/</code>.</span></label>
+      {% endif %}
+    </div>
+    {% if site.type in ("node", "python") %}
+    <label class="field"><span class="field-name">Install command</span><input name="install_cmd" class="mono" value="{{ info.options.install_cmd }}" spellcheck="false"></label>
+    <label class="field"><span class="field-name">Start command</span><input name="start_cmd" class="mono" value="{{ info.options.start_cmd }}" required spellcheck="false">
+      <span class="hint">Listen on <code>0.0.0.0:$PORT</code> (port {{ 3000 if site.type == "node" else 8000 }}).</span></label>
+    {% endif %}
+    <label class="field"><span class="field-name">Environment variables</span>
+      <textarea name="env" rows="4" spellcheck="false" placeholder="KEY=value">{{ env_text }}</textarea></label>
+    {% if sess.is_admin %}
+    <div class="grid">
+      <label class="field"><span class="field-name">Memory limit (MB)</span><input name="memory_mb" type="number" min="64" value="{{ info.limits.memory_mb }}"></label>
+      <label class="field"><span class="field-name">CPU limit</span><input name="cpus" type="number" step="0.1" min="0.1" value="{{ info.limits.cpus }}"></label>
+    </div>
+    {% endif %}
+  </div>
+  <div class="panel-foot">
+    <span class="hint num">Resources: {{ info.limits.memory_mb }} MB memory · {{ info.limits.cpus }} CPU</span>
+    <button class="btn btn-primary">Save and redeploy</button>
+  </div>
+</section>
+</form>
+
+{% if info.db %}
+<section class="panel">
+  <div class="panel-head"><h2>Database</h2><p>Dumps are written to, and imported from, <code>{{ info.sftp_path }}/db-exports/</code>.</p></div>
+  <div class="panel-body">
+    <form method="post" action="/sites/{{ site.id }}/db/import" class="inline-form">
+      <input type="hidden" name="csrf" value="{{ sess.csrf }}">
+      <input name="file" class="mono" placeholder="backup.sql.gz" required pattern="[A-Za-z0-9._-]+\.sql(\.gz)?" aria-label="File name in db-exports">
+      <button class="btn">Import file</button>
+    </form>
+  </div>
+  <div class="panel-foot">
+    <span class="hint">Importing runs the SQL against the site's database. Take an export first.</span>
+    <form method="post" action="/sites/{{ site.id }}/db/export"><input type="hidden" name="csrf" value="{{ sess.csrf }}"><button class="btn">Export now</button></form>
+  </div>
+</section>
+{% endif %}
+{% endif %}
+
+{% if jobs %}
+<section class="panel">
+  <div class="panel-head"><h2>Recent operations</h2></div>
+  <div class="panel-body flush">
+    <ul class="list">{% for j in jobs %}<li><a href="/jobs/{{ j.id }}" class="mono">{{ j.kind }}</a><span class="when">{{ j.created_at|dt }}</span></li>{% endfor %}</ul>
+  </div>
+</section>
+{% endif %}
+
+<form method="post" action="/sites/{{ site.id }}/delete">
+<input type="hidden" name="csrf" value="{{ sess.csrf }}">
+<section class="panel danger">
+  <div class="panel-head"><h2>Delete site</h2><p>Stops and removes the containers and the database. This can't be undone.</p></div>
+  <div class="panel-body">
+    <label class="field"><span class="field-name">Type <code>{{ site.name }}</code> to confirm</span>
+      <input name="confirm" required autocomplete="off" spellcheck="false"></label>
+    <label class="check"><input type="checkbox" name="keep_files" value="1" checked>
+      <span>Keep the files<small>The folder is renamed and stays available over SFTP.</small></span></label>
+  </div>
+  <div class="panel-foot"><span class="spacer"></span><button class="btn btn-danger">Delete site</button></div>
+</section>
+</form>
+{% endblock %}

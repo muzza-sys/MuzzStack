@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ code }}{% endblock %}
+{% macro body() %}
+<div class="panel">
+  <div class="empty">
+    <p class="mono muted">{{ code }}</p>
+    <h2>{{ {404: "Page not found", 403: "Not allowed", 400: "That didn't work"}.get(code, "Something went wrong") }}</h2>
+    <p>{{ message }}</p>
+    <a class="btn" href="/">Back to the panel</a>
+  </div>
+</div>
+{% endmacro %}
+{% block content %}{{ body() }}{% endblock %}
+{% block auth %}{{ body() }}{% endblock %}

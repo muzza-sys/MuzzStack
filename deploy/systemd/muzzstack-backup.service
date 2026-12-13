@@ -1,0 +1,10 @@
+[Unit]
+Description=MuzzStack nightly backup (restic over SFTP)
+Requires=muzzstack-agent.service
+After=muzzstack-agent.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/muzzstack/venv/bin/muzzstack-ctl backup
+Nice=10
+IOSchedulingClass=idle

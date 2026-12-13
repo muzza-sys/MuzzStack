@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block auth %}
+<div class="panel">
+  <div class="panel-body">
+    <h1>Sign in</h1>
+    <p class="lede">Use the account your administrator created for you.</p>
+    <form method="post" action="/login" autocomplete="on">
+      <label class="field"><span class="field-name">Username</span>
+        <input name="username" autocomplete="username" required maxlength="64" autofocus autocapitalize="none" spellcheck="false"></label>
+      <label class="field"><span class="field-name">Password</span>
+        <input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
+      <button class="btn btn-primary">Sign in</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Logs · {{ site.name }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/sites">Sites</a><span>/</span><a href="/sites/{{ site.id }}">{{ site.name }}</a><span>/</span></nav>
+    <h1>Logs</h1>
+  </div>
+  <form method="get" class="inline-form">
+    <select name="service" aria-label="Service">{% for sv in services %}<option {% if sv == service %}selected{% endif %}>{{ sv }}</option>{% endfor %}</select>
+    <select name="lines" aria-label="Lines">{% for n in [100, 200, 500, 1000, 2000] %}<option value="{{ n }}" {% if n == (request.query_params.get("lines", "200")|int) %}selected{% endif %}>Last {{ n }} lines</option>{% endfor %}</select>
+    <button class="btn">Refresh</button>
+  </form>
+</header>
+<div class="terminal">
+  <div class="terminal-bar"><span>{{ site.name }} · {{ service }}</span><span>UTC timestamps</span></div>
+  <pre>{{ logs or "No output yet." }}</pre>
+</div>
+{% endblock %}

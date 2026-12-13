@@ -1,0 +1,26 @@
+[Unit]
+Description=MuzzStack root agent (privileged operations)
+After=network-online.target docker.service caddy.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+ExecStart=/opt/muzzstack/venv/bin/muzzstack-agent
+Restart=on-failure
+RestartSec=3
+RuntimeDirectory=muzzstack
+RuntimeDirectoryMode=0750
+UMask=0077
+Environment=PYTHONDONTWRITEBYTECODE=1
+# The agent manages users, Docker, Caddy and backups, so it must stay root.
+# Keep the attack surface small: the only entry point is the Unix socket.
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictRealtime=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target
