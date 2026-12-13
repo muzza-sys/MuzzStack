@@ -1,0 +1,69 @@
+# ---------------------------------------------------------------- Python
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+pip-wheel-metadata/
+
+# ---------------------------------------------------------------- test & tooling caches
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+
+# ---------------------------------------------------------------- local data
+# Panel databases and anything copied from a live server.
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.log
+*.sql
+*.sql.gz
+*.dump
+
+# ---------------------------------------------------------------- secrets — never commit
+.env
+.env.*
+!.env.example
+panel.env
+restic.pass
+*.pass
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+id_rsa*
+id_ed25519*
+id_ecdsa*
+backup_ed25519*
+backup_known_hosts
+known_hosts
+authorized_keys
+secrets/
+credentials*.json
+
+# ---------------------------------------------------------------- editors, OS, assistants
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+.claude/settings.local.json
+.claude/launch.json
+CLAUDE.local.md

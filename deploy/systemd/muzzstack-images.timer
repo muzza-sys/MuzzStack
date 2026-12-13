@@ -1,0 +1,10 @@
+[Unit]
+Description=Update MuzzStack container images nightly (after backups)
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

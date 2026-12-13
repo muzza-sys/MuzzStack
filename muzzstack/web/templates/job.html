@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block head %}{% if job.status == "running" %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
+{% block title %}{{ row.kind }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <nav class="crumbs" aria-label="Breadcrumb">
+      {% if site %}<a href="/sites">Sites</a><span>/</span><a href="/sites/{{ site.id }}">{{ site.name }}</a><span>/</span>
+      {% elif sess.is_admin %}<a href="/admin/system">Server</a><span>/</span>{% endif %}
+    </nav>
+    <div class="title-row">
+      <h1 class="mono">{{ row.kind }}</h1>
+      {% if job.status == "running" %}<span class="status run">Running</span>
+      {% elif job.status == "ok" %}<span class="status ok">Completed</span>
+      {% elif job.status == "failed" %}<span class="status err">Failed</span>
+      {% else %}<span class="status">Unknown</span>{% endif %}
+    </div>
+    {% if job.status == "running" %}<p class="lede">This page refreshes every few seconds.</p>{% endif %}
+  </div>
+  {% if site %}<div class="page-actions"><a class="btn" href="/sites/{{ site.id }}">Back to site</a></div>{% endif %}
+</header>
+<div class="terminal">
+  <div class="terminal-bar"><span>output</span><span>{{ row.created_at|dt }}</span></div>
+  <pre>{{ job.log or "Waiting for output…" }}</pre>
+</div>
+{% endblock %}

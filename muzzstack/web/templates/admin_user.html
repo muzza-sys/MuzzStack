@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}{{ u.username }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/admin/users">Users</a><span>/</span></nav>
+    <div class="title-row">
+      <h1>{{ u.username }}</h1>
+      <span class="tag">{{ u.role }}</span>
+      {% if u.disabled %}<span class="status err">Disabled</span>{% endif %}
+    </div>
+    <p class="lede">Created {{ u.created_at|dt }} · last sign-in {{ u.last_login|dt }}</p>
+  </div>
+</header>
+
+{% if u.role == "client" %}
+<section class="panel">
+  <div class="panel-head"><h2>Sites</h2><p>SFTP user <code>ms-{{ u.username }}</code></p></div>
+  <div class="panel-body flush">
+    {% if sites %}
+    <ul class="list">{% for s in sites %}<li><a href="/sites/{{ s.id }}">{{ s.name }}</a><span class="tag">{{ s.type }}</span></li>{% endfor %}</ul>
+    {% else %}
+    <div class="empty"><p>No sites yet.</p><a class="btn" href="/sites/new">New site</a></div>
+    {% endif %}
+  </div>
+</section>
+
+<form method="post" action="/admin/users/{{ u.id }}/plan">
+<input type="hidden" name="csrf" value="{{ sess.csrf }}">
+<section class="panel">
+  <div class="panel-head"><h2>Plan</h2><p>Limits apply to new sites. Change an existing site's limits from its settings.</p></div>
+  <div class="panel-body">
+    <div class="grid">
+      <label class="field"><span class="field-name">Email</span><input name="email" type="email" value="{{ u.email }}"></label>
+      <label class="field"><span class="field-name">Max sites</span><input name="max_sites" type="number" min="0" value="{{ u.max_sites }}"></label>
+      <label class="field"><span class="field-name">Memory per site (MB)</span><input name="memory_mb" type="number" min="64" step="64" value="{{ u.memory_mb }}"></label>
+      <label class="field"><span class="field-name">CPUs per site</span><input name="cpus" type="number" step="0.1" min="0.1" value="{{ u.cpus }}"></label>
+    </div>
+    <span class="field-name">Allowed application types</span>
+    {% set allowed = u.allowed_types.split(",") %}
+    {% for t in v.APP_TYPES %}
+    <label class="check"><input type="checkbox" name="type_{{ t }}" value="1" {% if t in allowed %}checked{% endif %}>
+      <span>{{ TYPE_NAMES[t] }}<small>{{ TYPE_DESC[t] }}</small></span></label>
+    {% endfor %}
+  </div>
+  <div class="panel-foot"><span class="spacer"></span><button class="btn btn-primary">Save plan</button></div>
+</section>
+</form>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-head"><h2>Security</h2><p>Resetting the password or 2FA signs the user out everywhere.</p></div>
+  <form method="post" action="/admin/users/{{ u.id }}/password">
+    <input type="hidden" name="csrf" value="{{ sess.csrf }}">
+    <div class="panel-body">
+      <div class="inline-form">
+        <input name="password" type="password" minlength="12" required autocomplete="new-password" placeholder="New password (12+ characters)" aria-label="New password">
+        <button class="btn">Reset password</button>
+      </div>
+    </div>
+  </form>
+  <div class="panel-foot">
+    <span class="hint">2FA is {{ "on" if u.totp_enabled else "off" }}.</span>
+    <div class="btn-group">
+      <form method="post" action="/admin/users/{{ u.id }}/reset-2fa"><input type="hidden" name="csrf" value="{{ sess.csrf }}"><button class="btn" {% if not u.totp_enabled %}disabled{% endif %}>Reset 2FA</button></form>
+      {% if u.id != sess.user.id %}
+      <form method="post" action="/admin/users/{{ u.id }}/{{ 'enable' if u.disabled else 'disable' }}"><input type="hidden" name="csrf" value="{{ sess.csrf }}"><button class="btn">{{ "Enable account" if u.disabled else "Disable account" }}</button></form>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+{% if u.id != sess.user.id %}
+<form method="post" action="/admin/users/{{ u.id }}/delete">
+<input type="hidden" name="csrf" value="{{ sess.csrf }}">
+<section class="panel danger">
+  <div class="panel-head"><h2>Delete user</h2><p>Delete the user's sites first. This removes their panel and SFTP accounts.</p></div>
+  <div class="panel-body">
+    <label class="field"><span class="field-name">Type <code>{{ u.username }}</code> to confirm</span><input name="confirm" required autocomplete="off" spellcheck="false"></label>
+  </div>
+  <div class="panel-foot"><span class="spacer"></span><button class="btn btn-danger">Delete user</button></div>
+</section>
+</form>
+{% endif %}
+{% endblock %}

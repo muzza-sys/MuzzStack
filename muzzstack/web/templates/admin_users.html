@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>Users</h1>
+    <p class="lede">Clients host sites; administrators manage the whole server.</p>
+  </div>
+</header>
+
+<div class="panel">
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>User</th><th>Role</th><th class="right">Sites</th><th>Per-site limits</th><th>2FA</th><th>Last sign-in</th></tr></thead>
+    <tbody>
+    {% for u in users %}
+    <tr>
+      <td class="primary"><a href="/admin/users/{{ u.id }}">{{ u.username }}</a>{% if u.email %}<span class="sub">{{ u.email }}</span>{% endif %}</td>
+      <td>{% if u.disabled %}<span class="status err">Disabled</span>{% else %}{{ "Administrator" if u.role == "admin" else "Client" }}{% endif %}</td>
+      <td class="right num">{% if u.role == "client" %}{{ u.n_sites }} <span class="muted">/ {{ u.max_sites }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+      <td class="num">{% if u.role == "client" %}{{ u.memory_mb }} MB · {{ u.cpus }} CPU{% else %}<span class="muted">—</span>{% endif %}</td>
+      <td>{% if u.totp_enabled %}<span class="status ok">On</span>{% else %}<span class="status">Off</span>{% endif %}</td>
+      <td class="muted">{{ u.last_login|dt }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<form method="post" action="/admin/users">
+<input type="hidden" name="csrf" value="{{ sess.csrf }}">
+<section class="panel">
+  <div class="panel-head"><h2>Add a user</h2><p>Clients get an SFTP account named <code>ms-&lt;username&gt;</code>. Share the initial password securely.</p></div>
+  <div class="panel-body">
+    <div class="grid">
+      <label class="field"><span class="field-name">Username</span><input name="username" required pattern="[a-z][a-z0-9]{2,23}" maxlength="24" value="{{ form.username or '' }}" autocapitalize="none" spellcheck="false"></label>
+      <label class="field"><span class="field-name">Email <span class="optional">· optional</span></span><input name="email" type="email" value="{{ form.email or '' }}"></label>
+      <label class="field"><span class="field-name">Role</span>
+        <select name="role"><option value="client">Client</option><option value="admin" {% if form.role == "admin" %}selected{% endif %}>Administrator</option></select></label>
+      <label class="field"><span class="field-name">Initial password</span><input name="password" type="password" minlength="12" required autocomplete="new-password"></label>
+    </div>
+    <hr class="divider">
+    <h3>Plan</h3>
+    <p class="muted">Applies to clients only.</p>
+    <div class="grid">
+      <label class="field"><span class="field-name">Max sites</span><input name="max_sites" type="number" min="0" value="{{ form.max_sites or 3 }}"></label>
+      <label class="field"><span class="field-name">Memory per site (MB)</span><input name="memory_mb" type="number" min="64" step="64" value="{{ form.memory_mb or 512 }}"></label>
+      <label class="field"><span class="field-name">CPUs per site</span><input name="cpus" type="number" step="0.1" min="0.1" value="{{ form.cpus or 1 }}"></label>
+    </div>
+    <span class="field-name">Allowed application types</span>
+    {% for t in v.APP_TYPES %}
+    <label class="check"><input type="checkbox" name="type_{{ t }}" value="1" {% if t != "magento" or form["type_" ~ t] %}checked{% endif %}>
+      <span>{{ TYPE_NAMES[t] }}<small>{{ TYPE_DESC[t] }}{% if t == "magento" %} Needs at least 2048 MB per site.{% endif %}</small></span></label>
+    {% endfor %}
+  </div>
+  <div class="panel-foot"><span class="spacer"></span><button class="btn btn-primary">Add user</button></div>
+</section>
+</form>
+{% endblock %}

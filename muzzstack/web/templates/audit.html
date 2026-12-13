@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Activity{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>Activity</h1>
+    <p class="lede">{% if sess.is_admin %}Every action on the panel, newest first.{% else %}Actions on your account and sites, newest first.{% endif %}</p>
+  </div>
+</header>
+<div class="panel">
+  {% if rows %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>When</th><th>Action</th><th>By</th>{% if sess.is_admin %}<th>Account</th>{% endif %}<th>Details</th><th>IP address</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr>
+      <td class="muted">{{ r.ts|dt }}</td>
+      <td class="mono">{{ r.action }}</td>
+      <td>{{ r.actor or "—" }}</td>
+      {% if sess.is_admin %}<td>{{ r.subject or "—" }}</td>{% endif %}
+      <td class="trunc" title="{{ r.target or '' }} {{ r.detail or '' }}">{{ r.target or "" }}{% if r.detail %} <span class="muted">{{ r.detail }}</span>{% endif %}</td>
+      <td class="mono muted">{{ r.ip or "" }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <div class="empty"><h2>No activity yet</h2><p>Sign-ins and changes will appear here.</p></div>
+  {% endif %}
+</div>
+{% endblock %}

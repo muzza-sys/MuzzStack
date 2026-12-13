@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Backups{% endblock %}
+{% block content %}
+{% set c = (cfg or {}).get("config") or {} %}
+{% set st = (cfg or {}).get("status") or {} %}
+<header class="page-head">
+  <div>
+    <h1>Backups</h1>
+    <p class="lede">Encrypted, deduplicated snapshots sent to an external SFTP server every night at 02:30.</p>
+  </div>
+  {% if c %}
+  <div class="page-actions">
+    <form method="post" action="/admin/backups/test"><input type="hidden" name="csrf" value="{{ sess.csrf }}"><button class="btn">Test connection</button></form>
+    <form method="post" action="/admin/backups/run"><input type="hidden" name="csrf" value="{{ sess.csrf }}"><button class="btn btn-primary">Back up now</button></form>
+  </div>
+  {% endif %}
+</header>
+
+{% if fingerprints %}
+<div class="notice ok" role="status"><div>The backup server's host key is now pinned. Check these fingerprints against the server before relying on it.<pre class="block">{{ fingerprints }}</pre></div></div>
+{% endif %}
+
+{% if c %}
+<section class="panel">
+  <div class="panel-head">
+    <div class="title-row"><h2>Status</h2>
+      {% if not c.enabled %}<span class="status">Paused</span>
+      {% elif st.result == "ok" %}<span class="status ok">Healthy</span>
+      {% elif st.result %}<span class="status err">Last backup failed</span>
+      {% else %}<span class="status warn">No backup yet</span>{% endif %}</div>
+  </div>
+  <div class="panel-body">
+    <dl class="meta">
+      <dt>Destination</dt><dd><code>sftp://{{ c.user }}@{{ c.host }}:{{ c.port }}{{ c.path }}</code></dd>
+      <dt>Last backup</dt><dd>{{ st.last_run|dt }}{% if st.detail %} · <span class="muted">{{ st.detail }}</span>{% endif %}</dd>
+      <dt>Retention</dt><dd>{{ c.keep_daily }} daily, {{ c.keep_weekly }} weekly, {{ c.keep_monthly }} monthly</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>Restore</h2><p>Files and the database dump are restored to <code>&lt;site&gt;.restored-&lt;date&gt;/</code> in the client's SFTP folder. Live data is never overwritten.</p></div>
+  {% if snaps and sites %}
+  <form method="post" action="/admin/backups/restore">
+    <input type="hidden" name="csrf" value="{{ sess.csrf }}">
+    <div class="panel-body">
+      <div class="grid">
+        <label class="field"><span class="field-name">Site</span>
+          <select name="site_id" required>{% for s in sites %}<option value="{{ s.id }}">{{ s.owner_name }} / {{ s.name }}</option>{% endfor %}</select></label>
+        <label class="field"><span class="field-name">Snapshot</span>
+          <select name="snapshot">{% for x in snaps %}<option value="{{ x.id }}">{{ x.time }} UTC · {{ x.id }}</option>{% endfor %}</select></label>
+      </div>
+    </div>
+    <div class="panel-foot"><span class="hint num">{{ snaps|length }} snapshots available</span><button class="btn">Restore to new folder</button></div>
+  </form>
+  {% else %}
+  <div class="panel-body"><p class="muted">{% if not snaps %}No snapshots yet. Run a backup first.{% else %}No sites to restore.{% endif %}</p></div>
+  {% endif %}
+</section>
+{% endif %}
+
+<form method="post" action="/admin/backups/configure">
+<input type="hidden" name="csrf" value="{{ sess.csrf }}">
+<section class="panel">
+  <div class="panel-head"><h2>Destination</h2><p>Any server or storage box that accepts SFTP with key authentication.</p></div>
+  <div class="panel-body">
+    {% if cfg and cfg.public_key %}
+    <div class="field">
+      <span class="field-name">Public key</span>
+      <pre class="block copy">{{ cfg.public_key }}</pre>
+      <span class="hint">Add this line to <code>~/.ssh/authorized_keys</code> for the backup account.</span>
+    </div>
+    {% endif %}
+    <div class="grid">
+      <label class="field"><span class="field-name">Host</span><input name="host" required value="{{ c.host or '' }}" placeholder="backup.example.net" spellcheck="false"></label>
+      <label class="field"><span class="field-name">Port</span><input name="port" type="number" min="1" max="65535" value="{{ c.port or 22 }}"></label>
+      <label class="field"><span class="field-name">User</span><input name="user" required value="{{ c.user or '' }}" spellcheck="false"></label>
+      <label class="field"><span class="field-name">Path</span><input name="path" required value="{{ c.path or '/backups/muzzstack' }}" spellcheck="false"></label>
+    </div>
+    <span class="field-name">Snapshots to keep</span>
+    <div class="grid">
+      <label class="field"><span class="hint">Daily</span><input name="keep_daily" type="number" min="1" value="{{ c.keep_daily or 7 }}"></label>
+      <label class="field"><span class="hint">Weekly</span><input name="keep_weekly" type="number" min="0" value="{{ c.keep_weekly or 4 }}"></label>
+      <label class="field"><span class="hint">Monthly</span><input name="keep_monthly" type="number" min="0" value="{{ c.keep_monthly or 6 }}"></label>
+    </div>
+    <label class="check"><input type="checkbox" name="enabled" value="1" {% if c.enabled or not c %}checked{% endif %}><span>Run nightly backups</span></label>
+  </div>
+  <div class="panel-foot"><span class="spacer"></span><button class="btn btn-primary">Save destination</button></div>
+</section>
+</form>
+
+<div class="notice warn">
+  <div>Backups are encrypted with <code>/etc/muzzstack/restic.pass</code>. Keep a copy somewhere other than this server. Without it, backups can't be restored.</div>
+</div>
+
+{% if jobs %}
+<section class="panel">
+  <div class="panel-head"><h2>Recent jobs</h2></div>
+  <div class="panel-body flush">
+    <ul class="list">{% for j in jobs %}<li><a href="/jobs/{{ j.id }}" class="mono">{{ j.kind }}</a><span class="when">{{ j.created_at|dt }}</span></li>{% endfor %}</ul>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}New site{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/sites">Sites</a><span>/</span></nav>
+    <h1>New site</h1>
+    <p class="lede">The site starts with a placeholder page. Upload your code afterwards.</p>
+  </div>
+</header>
+
+<form method="post" action="/sites/new">
+  <input type="hidden" name="csrf" value="{{ sess.csrf }}">
+
+  <section class="panel">
+    <div class="panel-head"><h2>Basics</h2></div>
+    <div class="panel-body">
+      {% if sess.is_admin %}
+      <label class="field"><span class="field-name">Owner</span>
+        <select name="owner_id" required>
+          <option value="">Select a client</option>
+          {% for o in owners %}<option value="{{ o.id }}" {% if form.owner_id == o.id|string %}selected{% endif %}>{{ o.username }}</option>{% endfor %}
+        </select>
+        {% if not owners %}<span class="hint">No clients yet. <a href="/admin/users">Create one first.</a></span>{% endif %}
+      </label>
+      {% endif %}
+      <label class="field"><span class="field-name">Name</span>
+        <input name="name" required pattern="[a-z][a-z0-9-]{0,30}[a-z0-9]" maxlength="32" value="{{ form.name or '' }}" placeholder="my-shop" autocapitalize="none" spellcheck="false">
+        <span class="hint">Lowercase letters, numbers and hyphens. Also used as the SFTP folder name.</span>
+      </label>
+      <label class="field"><span class="field-name">Domains</span>
+        <textarea name="domains" rows="2" required placeholder="example.com&#10;www.example.com" spellcheck="false">{{ form.domains or '' }}</textarea>
+        <span class="hint">One per line. Point each domain's A/AAAA record at {% if server_ip %}<code>{{ server_ip }}</code>{% else %}this server{% endif %}; HTTPS certificates are issued automatically.</span>
+      </label>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Application</h2></div>
+    <div class="panel-body">
+      <div class="choices" role="radiogroup" aria-label="Application type">
+        {% for t in allowed_types %}
+        <label class="choice">
+          <input type="radio" name="type" value="{{ t }}" required {% if (form.type or allowed_types[0]) == t %}checked{% endif %}>
+          <span class="choice-title">{{ TYPE_NAMES[t] }}</span>
+          <span class="choice-desc">{{ TYPE_DESC[t] }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Runtime</h2>
+      <p>Only the settings for the type you chose are used. Defaults work for most apps.</p>
+    </div>
+    <div class="panel-body">
+      <div class="grid">
+        <label class="field"><span class="field-name">PHP version</span>
+          <select name="php_version">{% for x in v.PHP_VERSIONS %}<option {% if (form.php_version or '8.3') == x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select>
+          <span class="hint">PHP and Magento</span></label>
+        <label class="field"><span class="field-name">Node.js version</span>
+          <select name="node_version">{% for x in v.NODE_VERSIONS %}<option {% if (form.node_version or '22') == x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select>
+          <span class="hint">Node.js</span></label>
+        <label class="field"><span class="field-name">Python version</span>
+          <select name="python_version">{% for x in v.PYTHON_VERSIONS %}<option {% if (form.python_version or '3.12') == x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select>
+          <span class="hint">Python</span></label>
+      </div>
+      <label class="field"><span class="field-name">Document root <span class="optional">· optional</span></span>
+        <input name="webroot" value="{{ form.webroot or '' }}" placeholder="Default: app/ for static, app/public for PHP, app/pub for Magento" spellcheck="false">
+        <span class="hint">Folder inside <code>app/</code> that is served to visitors.</span></label>
+      <label class="field"><span class="field-name">Start command <span class="optional">· optional</span></span>
+        <input name="start_cmd" class="mono" value="{{ form.start_cmd or '' }}" placeholder="npm start" spellcheck="false">
+        <span class="hint">Node.js and Python. Your app must listen on <code>0.0.0.0:$PORT</code>.</span></label>
+      <label class="check"><input type="checkbox" name="database" value="1" {% if form.database %}checked{% endif %}>
+        <span>Create a MariaDB database<small>Credentials are passed to the app as environment variables. Magento always gets one.</small></span></label>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Environment variables</h2><p>Available to the app at runtime. One <code>KEY=value</code> per line.</p></div>
+    <div class="panel-body">
+      <textarea name="env" rows="4" placeholder="APP_ENV=production" spellcheck="false" aria-label="Environment variables">{{ form.env or '' }}</textarea>
+    </div>
+    <div class="panel-foot">
+      <span class="hint">You can change everything except the name and type later.</span>
+      <div class="btn-group"><a class="btn" href="/sites">Cancel</a><button class="btn btn-primary">Create site</button></div>
+    </div>
+  </section>
+</form>
+{% endblock %}

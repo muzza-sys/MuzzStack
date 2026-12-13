@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"{% if sess and sess.user.theme in ("light", "dark") %} data-theme="{{ sess.user.theme }}"{% endif %}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+{% block head %}{% endblock %}
+<title>{% block title %}{{ panel_name }}{% endblock %} · {{ panel_name }}</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+{% if sess and sess.mfa_ok %}
+{% set path = request.url.path %}
+<div class="shell">
+  <aside class="sidebar">
+    <a class="brand" href="/sites"><span class="brand-mark" aria-hidden="true"></span>{{ panel_name }}</a>
+    <nav aria-label="Main">
+      <div class="nav-group">
+        <span class="nav-label">Hosting</span>
+        <a class="nav-link" href="/sites"{% if path.startswith("/sites") or path.startswith("/jobs") %} aria-current="page"{% endif %}>Sites</a>
+      </div>
+      {% if sess.is_admin %}
+      <div class="nav-group">
+        <span class="nav-label">Administration</span>
+        <a class="nav-link" href="/admin/users"{% if path.startswith("/admin/users") %} aria-current="page"{% endif %}>Users</a>
+        <a class="nav-link" href="/admin/system"{% if path.startswith("/admin/system") %} aria-current="page"{% endif %}>Server</a>
+        <a class="nav-link" href="/admin/backups"{% if path.startswith("/admin/backups") %} aria-current="page"{% endif %}>Backups</a>
+      </div>
+      {% endif %}
+      <div class="nav-group">
+        <span class="nav-label">You</span>
+        <a class="nav-link" href="/account"{% if path.startswith("/account") %} aria-current="page"{% endif %}>Account</a>
+        <a class="nav-link" href="/audit"{% if path.startswith("/audit") %} aria-current="page"{% endif %}>Activity</a>
+      </div>
+    </nav>
+    <div class="sidebar-foot">
+      <form method="post" action="/account/theme" class="segmented" aria-label="Colour theme">
+        <input type="hidden" name="csrf" value="{{ sess.csrf }}">
+        <input type="hidden" name="back" value="{{ path }}">
+        {% for t, label in [("light", "Light"), ("dark", "Dark"), ("system", "Auto")] %}
+        <button name="theme" value="{{ t }}" aria-pressed="{{ 'true' if sess.user.theme == t else 'false' }}">{{ label }}</button>
+        {% endfor %}
+      </form>
+      <div class="user">
+        <span class="avatar" aria-hidden="true">{{ sess.user.username[0]|upper }}</span>
+        <span class="user-meta">
+          <span class="user-name">{{ sess.user.username }}</span>
+          <span class="user-role">{{ "Administrator" if sess.is_admin else "Client" }}</span>
+        </span>
+        <form method="post" action="/logout">
+          <input type="hidden" name="csrf" value="{{ sess.csrf }}">
+          <button class="btn-ghost btn-sm">Sign out</button>
+        </form>
+      </div>
+    </div>
+  </aside>
+  <main class="content">
+    <div class="inner">
+      {% if ok_msg %}<div class="notice ok" role="status">{{ ok_msg }}</div>{% endif %}
+      {% if error %}<div class="notice err" role="alert">{{ error }}</div>{% endif %}
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+{% else %}
+<main class="auth">
+  <div class="auth-card">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>{{ panel_name }}</a>
+    {% if error %}<div class="notice err" role="alert">{{ error }}</div>{% endif %}
+    {% block auth %}{% endblock %}
+    <p class="auth-foot">MuzzStack {{ version }}</p>
+  </div>
+</main>
+{% endif %}
+</body>
+</html>

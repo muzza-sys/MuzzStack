@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Account{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>Account</h1>
+    <p class="lede">Sign-in security{% if not sess.is_admin %}, file access{% endif %} and active sessions.</p>
+  </div>
+</header>
+
+{% if setup_2fa and not sess.user.totp_enabled %}
+<div class="notice warn" role="alert">Administrators must turn on two-factor authentication before using the panel.</div>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-head">
+    <div class="title-row"><h2>Two-factor authentication</h2>
+      {% if sess.user.totp_enabled %}<span class="status ok">On</span>{% else %}<span class="status">Off</span>{% endif %}</div>
+    <p>A one-time code from an authenticator app is required at every sign-in.</p>
+  </div>
+  {% if sess.user.totp_enabled %}
+    {% if not sess.is_admin %}
+    <form method="post" action="/account/2fa-disable">
+      <input type="hidden" name="csrf" value="{{ sess.csrf }}">
+      <div class="panel-body">
+        <div class="grid">
+          <label class="field"><span class="field-name">Password</span><input name="password" type="password" required autocomplete="current-password"></label>
+          <label class="field"><span class="field-name">Current code</span><input name="code" class="mono" inputmode="numeric" maxlength="7" required></label>
+        </div>
+      </div>
+      <div class="panel-foot"><span class="hint">Turning this off makes your account easier to take over.</span><button class="btn">Turn off</button></div>
+    </form>
+    {% else %}
+    <div class="panel-body"><p class="muted">Required for administrators. Another administrator can reset it if you lose your device.</p></div>
+    {% endif %}
+  {% else %}
+  <form method="post" action="/account/2fa-enable">
+    <input type="hidden" name="csrf" value="{{ sess.csrf }}">
+    <div class="panel-body">
+      <div class="qr">
+        <img src="{{ qr }}" alt="QR code for your authenticator app" width="168" height="168">
+        <div>
+          <p>Scan the code with an authenticator app such as 1Password, Aegis or Google Authenticator. Or enter this key manually:</p>
+          <p><code class="copy">{{ totp_secret }}</code></p>
+          <label class="field"><span class="field-name">Code from the app</span>
+            <input name="code" class="mono" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label>
+        </div>
+      </div>
+    </div>
+    <div class="panel-foot"><span class="spacer"></span><button class="btn btn-primary">Turn on</button></div>
+  </form>
+  {% endif %}
+</section>
+
+<form method="post" action="/account/password">
+<input type="hidden" name="csrf" value="{{ sess.csrf }}">
+<section class="panel">
+  <div class="panel-head"><h2>Password</h2><p>Used to sign in to this panel. Changing it signs out your other sessions.</p></div>
+  <div class="panel-body">
+    <div class="grid">
+      <label class="field"><span class="field-name">Current password</span><input name="current" type="password" required autocomplete="current-password"></label>
+      <label class="field"><span class="field-name">New password</span><input name="new" type="password" required minlength="12" autocomplete="new-password"></label>
+      <label class="field"><span class="field-name">Confirm new password</span><input name="confirm" type="password" required minlength="12" autocomplete="new-password"></label>
+    </div>
+  </div>
+  <div class="panel-foot"><span class="hint">At least 12 characters.</span><button class="btn">Change password</button></div>
+</section>
+</form>
+
+{% if not sess.is_admin %}
+<section class="panel">
+  <div class="panel-head"><h2>SFTP access</h2><p>Upload and manage your site files. You only see your own sites; shell access isn't available.</p></div>
+  <div class="panel-body">
+    <dl class="meta">
+      <dt>Host</dt><dd><code class="copy">{{ sftp_host or "your-server" }}</code></dd>
+      <dt>Port</dt><dd><code>{{ sftp_port }}</code></dd>
+      <dt>Username</dt><dd><code class="copy">{{ linux_user }}</code></dd>
+      <dt>Code folder</dt><dd><code>/&lt;site&gt;/app/</code></dd>
+    </dl>
+  </div>
+  <form method="post" action="/account/sftp-password">
+    <input type="hidden" name="csrf" value="{{ sess.csrf }}">
+    <div class="panel-body">
+      <hr class="divider">
+      <h3>Password</h3>
+      <p class="muted">Separate from your panel password.</p>
+      <div class="grid">
+        <label class="field"><span class="field-name">New SFTP password</span><input name="password" type="password" minlength="12" required autocomplete="new-password"></label>
+        <label class="field"><span class="field-name">Confirm</span><input name="confirm" type="password" minlength="12" required autocomplete="new-password"></label>
+      </div>
+      <button class="btn">Set SFTP password</button>
+    </div>
+  </form>
+  <form method="post" action="/account/ssh-keys">
+    <input type="hidden" name="csrf" value="{{ sess.csrf }}">
+    <div class="panel-body">
+      <hr class="divider">
+      <h3>SSH keys</h3>
+      <p class="muted">Recommended instead of a password. One public key per line, ed25519 preferred.</p>
+      <textarea name="keys" rows="4" spellcheck="false" placeholder="ssh-ed25519 AAAA… you@laptop" aria-label="SSH public keys">{{ keys }}</textarea>
+    </div>
+    <div class="panel-foot">
+      <button class="btn">Save keys</button>
+    </div>
+  </form>
+  <form method="post" action="/account/sftp-disable">
+    <div class="panel-foot">
+      <input type="hidden" name="csrf" value="{{ sess.csrf }}">
+      <span class="hint">Only allow key-based SFTP logins.</span>
+      <button class="btn-link">Disable SFTP password</button>
+    </div>
+  </form>
+</section>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-head"><h2>Sessions</h2><p>Browsers currently signed in to your account.</p></div>
+  <div class="panel-body flush">
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Browser</th><th>IP address</th><th>Signed in</th><th>Last active</th></tr></thead>
+      <tbody>{% for x in sessions %}
+        <tr><td class="trunc" title="{{ x.user_agent }}">{{ x.user_agent or "Unknown" }}{% if x.token_hash == sess.token_hash %} <span class="tag">this browser</span>{% endif %}</td>
+            <td class="mono">{{ x.ip }}</td><td class="muted">{{ x.created_at|dt }}</td><td class="muted">{{ x.last_seen|dt }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+    </div>
+  </div>
+  <div class="panel-foot">
+    <span class="spacer"></span>
+    <form method="post" action="/account/sessions"><input type="hidden" name="csrf" value="{{ sess.csrf }}"><button class="btn">Sign out other sessions</button></form>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Server{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>Server</h1>
+    <p class="lede">{% if st %}{{ st.hostname }} · {{ st.os }} · kernel {{ st.kernel }}{% else %}Host health and updates.{% endif %}</p>
+  </div>
+</header>
+
+{% if st %}
+<div class="metrics">
+  <div class="metric">
+    <div class="metric-label">Memory</div>
+    <div class="metric-value">{{ ((st.mem_total_mb - st.mem_avail_mb) / 1024)|round(1) }} <small>/ {{ (st.mem_total_mb / 1024)|round(1) }} GB</small></div>
+    <div class="metric-sub">{{ st.mem_avail_mb }} MB available</div>
+    <progress max="{{ st.mem_total_mb or 1 }}" value="{{ st.mem_total_mb - st.mem_avail_mb }}" aria-label="Memory used"></progress>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Disk</div>
+    <div class="metric-value">{{ (st.disk_total_gb - st.disk_free_gb)|round(1) }} <small>/ {{ st.disk_total_gb }} GB</small></div>
+    <div class="metric-sub">{{ st.disk_free_gb }} GB free</div>
+    <progress max="{{ st.disk_total_gb or 1 }}" value="{{ st.disk_total_gb - st.disk_free_gb }}" aria-label="Disk used"></progress>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Load average</div>
+    <div class="metric-value">{{ st.load[0] }}</div>
+    <div class="metric-sub">{{ st.load[1] }} · {{ st.load[2] }} on {{ st.cpus }} CPUs</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Containers</div>
+    <div class="metric-value">{{ st.containers_running }}</div>
+    <div class="metric-sub">{{ st.sites }} sites · Docker {{ st.docker }} · up {{ st.uptime_h }} h</div>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <div class="title-row"><h2>Operating system</h2>
+      {% if st.reboot_required %}<span class="status warn">Reboot required</span>
+      {% elif st.pending_security %}<span class="status warn">Security updates pending</span>
+      {% else %}<span class="status ok">Up to date</span>{% endif %}</div>
+    <p>Debian, Docker and Caddy updates install automatically every night.</p>
+  </div>
+  <div class="panel-body">
+    <dl class="meta">
+      <dt>Pending</dt><dd class="num">{{ st.pending_updates }} package{{ "" if st.pending_updates == 1 else "s" }}, {{ st.pending_security }} security</dd>
+      <dt>Last manual run</dt><dd>{{ st.last_os_update.last_run|dt }}{% if st.last_os_update.result %} · {{ st.last_os_update.result }}{% endif %}</dd>
+      {% if st.pending_list %}<dt>Packages</dt><dd class="mono muted">{{ st.pending_list|join(", ") }}</dd>{% endif %}
+    </dl>
+  </div>
+  <div class="panel-foot">
+    <span class="hint">Rebooting briefly takes every site offline.</span>
+    <div class="btn-group">
+      <form method="post" action="/admin/system/reboot"><input type="hidden" name="csrf" value="{{ sess.csrf }}"><button class="btn">Reboot</button></form>
+      <form method="post" action="/admin/system/os-upgrade"><input type="hidden" name="csrf" value="{{ sess.csrf }}"><button class="btn btn-primary">Install updates now</button></form>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div class="title-row"><h2>Container images</h2>
+      {% if st.last_image_update.result == "ok" %}<span class="status ok">Up to date</span>
+      {% elif st.last_image_update.result %}<span class="status err">Last run failed</span>{% endif %}</div>
+    <p>Every night at 04:00, base images are pulled and per-site images rebuilt. Only containers whose image changed are restarted.</p>
+  </div>
+  <div class="panel-body">
+    <dl class="meta">
+      <dt>Last run</dt><dd>{{ st.last_image_update.last_run|dt }}{% if st.last_image_update.detail %} · <span class="muted">{{ st.last_image_update.detail }}</span>{% endif %}</dd>
+    </dl>
+  </div>
+  <div class="panel-foot">
+    <span class="spacer"></span>
+    <form method="post" action="/admin/system/update-images"><input type="hidden" name="csrf" value="{{ sess.csrf }}"><button class="btn">Update containers now</button></form>
+  </div>
+</section>
+{% endif %}
+
+{% if jobs %}
+<section class="panel">
+  <div class="panel-head"><h2>Recent jobs</h2></div>
+  <div class="panel-body flush">
+    <ul class="list">{% for j in jobs %}<li><a href="/jobs/{{ j.id }}" class="mono">{{ j.kind }}</a><span class="when">{{ j.created_at|dt }}</span></li>{% endfor %}</ul>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
